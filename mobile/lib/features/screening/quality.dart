@@ -21,6 +21,7 @@ class _QualityScreenState extends ConsumerState<QualityScreen> {
 
   Future<void> _save() async {
     final draft = widget.draft;
+    if (_saving || draft.quality.verdict != QualityVerdict.good) return;
     final l = context.l;
     setState(() {
       _saving = true;
@@ -35,7 +36,7 @@ class _QualityScreenState extends ConsumerState<QualityScreen> {
         patientId: draft.patient.id,
         grade: prediction.grade,
         confidence: prediction.confidence,
-        qualityScore: draft.quality,
+        qualityScore: draft.quality.normalized,
       );
       try {
         final store = await ref.read(storeProvider.future);
@@ -62,6 +63,17 @@ class _QualityScreenState extends ConsumerState<QualityScreen> {
   Widget build(BuildContext context) {
     final l = context.l;
     final draft = widget.draft;
+    final quality = draft.quality;
+    final good = quality.verdict == QualityVerdict.good;
+    final feedback = switch (quality.reason) {
+      QualityReason.good => l.qualityHint,
+      QualityReason.blurry => l.qualityBlurry,
+      QualityReason.tooDark => l.qualityDark,
+      QualityReason.overexposed => l.qualityOverexposed,
+      QualityReason.noFundus => l.qualityNoFundus,
+      QualityReason.framing => l.qualityFraming,
+      QualityReason.invalidImage => l.invalidImage,
+    };
     return PopScope(
       canPop: !_saving,
       child: Scaffold(
@@ -70,7 +82,31 @@ class _QualityScreenState extends ConsumerState<QualityScreen> {
           children: [
             const Stage(3),
             gap,
-            Notice(l.demo, l.qualityHint),
+            if (good)
+              Panel(
+                color: mist,
+                child: Row(
+                  children: [
+                    const Icon(
+                      Icons.check_circle_outline,
+                      color: teal,
+                      size: 32,
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(l.qualityGood, style: context.type.titleMedium),
+                          Text(feedback),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              )
+            else
+              Notice(l.qualityRetake, feedback),
             gap,
             Panel(
               child: Column(
@@ -86,12 +122,13 @@ class _QualityScreenState extends ConsumerState<QualityScreen> {
                   gap,
                   Text(l.qualityScore, style: context.type.titleMedium),
                   Text(
-                    '${(draft.quality * 100).round()}%',
+                    '${quality.score} / 100',
                     style: context.type.headlineMedium,
                   ),
                   smallGap,
                   LinearProgressIndicator(
-                    value: draft.quality,
+                    value: quality.normalized,
+                    color: good ? teal : const Color(0xffa05b00),
                     minHeight: 8,
                     borderRadius: BorderRadius.circular(8),
                   ),
@@ -108,17 +145,24 @@ class _QualityScreenState extends ConsumerState<QualityScreen> {
               ),
               gap,
             ],
-            FilledButton.icon(
-              onPressed: _saving ? null : _save,
-              icon: const Icon(Icons.save_outlined),
-              label: Text(l.viewResult),
-            ),
-            smallGap,
-            OutlinedButton.icon(
-              onPressed: _saving ? null : () => context.pop(),
-              icon: const Icon(Icons.refresh),
-              label: Text(l.retake),
-            ),
+            if (good) ...[
+              FilledButton.icon(
+                onPressed: _saving ? null : _save,
+                icon: const Icon(Icons.save_outlined),
+                label: Text(l.viewResult),
+              ),
+              smallGap,
+              OutlinedButton.icon(
+                onPressed: _saving ? null : () => context.pop(),
+                icon: const Icon(Icons.refresh),
+                label: Text(l.retake),
+              ),
+            ] else
+              FilledButton.icon(
+                onPressed: () => context.pop(true),
+                icon: const Icon(Icons.refresh),
+                label: Text(l.qualityRetake),
+              ),
           ],
         ),
       ),

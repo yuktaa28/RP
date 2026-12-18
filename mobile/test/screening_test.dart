@@ -1,15 +1,16 @@
-import 'dart:convert';
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:image/image.dart' as img;
 import 'package:retinapulse/core/design.dart';
 import 'package:retinapulse/core/providers.dart';
 import 'package:retinapulse/data/models.dart';
 import 'package:retinapulse/data/store.dart';
 import 'package:retinapulse/features/result/result.dart';
 import 'package:retinapulse/main.dart';
+
+import 'quality_images.dart';
 
 class MemoryStore implements RecordStore {
   final records = <PatientRecord>[];
@@ -77,10 +78,7 @@ void main() {
     tester,
   ) async {
     final store = MemoryStore();
-    // A single transparent pixel exercises image decoding without patient data.
-    final bytes = base64Decode(
-      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
-    );
+    var bytes = grayFrame();
     const channel = MethodChannel('retinapulse/images');
     final messenger = tester.binding.defaultBinaryMessenger;
     messenger.setMockMethodCallHandler(channel, (call) async {
@@ -110,32 +108,47 @@ void main() {
     await tap('Continue');
     await tap('Take photo');
     expect(find.textContaining('Allow camera access'), findsOneWidget);
-    // The engine's image decoder runs outside the fake widget-test clock.
-    final gallery = find.text('Choose from gallery');
-    await tester.ensureVisible(gallery);
-    await tester.pumpAndSettle();
-    await tester.tap(gallery);
-    for (
-      var attempt = 0;
-      attempt < 150 && find.text('Check quality').evaluate().isEmpty;
-      attempt++
-    ) {
-      await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 10)),
-      );
-      await tester.pump();
+    // Image decoding and the quality isolate use the real clock.
+    Future<void> tapAndWait(String button, String next) async {
+      final target = find.text(button);
+      await tester.ensureVisible(target);
+      await tester.pumpAndSettle();
+      await tester.tap(target);
+      for (var i = 0; i < 500 && find.text(next).evaluate().isEmpty; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 10)),
+        );
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      expect(find.text(next), findsOneWidget);
+      await tester.pumpAndSettle();
     }
-    expect(find.text('Check quality'), findsOneWidget);
-    await tap('Check quality');
+
+    await tapAndWait('Choose from gallery', 'Check quality');
+    await tapAndWait('Check quality', 'Image quality');
+    expect(find.textContaining('Retina not clearly visible'), findsOneWidget);
+    expect(find.text('0 / 100'), findsOneWidget);
     expect(find.text(disclaimer), findsOneWidget);
+    expect(find.text('Save and view result'), findsNothing);
     expect(store.records, isEmpty);
-    await tap('Change image');
-    await tap('Check quality');
+    await press(tester, find.text('Retake').last);
+    expect(find.text('Check quality'), findsNothing);
+
+    bytes = img.encodePng(field(size: 320));
+    await tapAndWait('Choose from gallery', 'Check quality');
+    await tapAndWait('Check quality', 'Image quality');
+    expect(find.text('Good'), findsOneWidget);
+    expect(find.text(disclaimer), findsOneWidget);
+    final score = tester.widget<Text>(find.textContaining(' / 100')).data!;
     await tap('Save and view result');
     expect(store.records, hasLength(1));
     final record = store.records.single;
     expect(record.screening.patientId, record.patient.id);
     expect(record.screening.synced, isFalse);
+    expect(
+      record.screening.qualityScore,
+      int.parse(score.split(' ').first) / 100,
+    );
     expect(store.data, bytes);
     expect(find.text('Moderate'), findsOneWidget);
     expect(find.text(disclaimer), findsOneWidget);

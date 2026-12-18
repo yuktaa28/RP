@@ -68,9 +68,13 @@ class _CaptureScreenState extends ConsumerState<CaptureScreen> {
       _error = null;
     });
     try {
-      final score = await ref.read(qualityProvider).check(_image!);
+      final quality = await ref.read(qualityProvider).assess(_image!);
       if (mounted) {
-        context.push('/quality', extra: Draft(widget.patient, _image!, score));
+        final retake = await context.push<bool>(
+          '/quality',
+          extra: Draft(widget.patient, _image!, quality),
+        );
+        if (retake == true) _image = null;
       }
     } catch (_) {
       if (mounted) _error = context.l.analysisError;
