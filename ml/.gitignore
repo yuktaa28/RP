@@ -1,0 +1,24 @@
+# Local datasets, split files, saved models and CAM arrays
+/data/
+/datasets/
+train_images/
+test_images/
+*.csv
+*.png
+*.jpg
+*.jpeg
+*.tif
+*.tiff
+*.zip
+*.npy
+*.npz
+*.h5
+*.hdf5
+*.keras
+*.tflite
+*.pb
+*.ckpt*
+*.weights.*
+/checkpoints/
+/reports/
+/artifacts/
