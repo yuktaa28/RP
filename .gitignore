@@ -1,0 +1,57 @@
+# Local settings and credentials
+.env
+.env.*
+!.env.example
+*.jks
+*.keystore
+key.properties
+local.properties
+
+# Local data and generated reports
+patient_data/
+*.db
+*.db-*
+*.sqlite
+*.sqlite-*
+*.sqlite3
+*.sqlite3-*
+*.dump
+reports/
+
+# Flutter and Android
+.dart_tool/
+.flutter-plugins*
+.gradle/
+/mobile/build/
+/mobile/android/**/build/
+*.apk
+*.aab
+
+# Python and notebooks
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ipynb_checkpoints/
+.coverage
+
+# Training data and model artifacts
+/ml/data/
+/ml/checkpoints/
+/ml/artifacts/
+*.keras
+*.h5
+*.tflite
+
+# React and Vite
+node_modules/
+dist/
+.vite/
+
+# Development tools
+coverage/
+*.log
+.idea/
+*.iml
+.DS_Store
